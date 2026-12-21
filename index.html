@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700&family=Inter:wght@300&display=swap">
+<title>Bauble Christmas card builder</title>
+<meta name="description" content="A small tool for building a Christmas greeting card. Upload a photo or use the demo landscape, snip circles from it, and hang them as glass ornament baubles on a wooden tree outline. The card background takes a colour that complements the photo's average colour. Export as PNG for email.">
+<style>
+:root{--ink:#1d1d1b;--muted:#6b6b66;--line:#e4e2dc;--panel:#fbfaf7;color-scheme:light only}
+html,body{background:#f1efea;color:#1d1d1b}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Helvetica Neue",Arial,system-ui,sans-serif;color:var(--ink);background:#f1efea}
+.app{display:flex;flex-direction:column;align-items:center;min-height:100vh}
+aside{display:none;width:min(640px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;margin:0 0 40px}
+aside.open{display:block}
+#toggle{margin-top:18px;padding:11px 18px;font-size:14px}
+h1{font-size:18px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 16px;line-height:1.45}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:20px 0 8px}
+button{font:inherit;font-size:13px;padding:8px 12px;border-radius:8px;border:1px solid #cfcbc2;background:#fff;color:var(--ink);cursor:pointer}
+button:hover{border-color:#8f8a80}
+button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text]{width:100%;font:inherit;font-size:13px;padding:8px 10px;border:1px solid #cfcbc2;border-radius:8px;background:#fff}
+label.lbl{display:flex;justify-content:space-between;font-size:13px;margin:10px 0 4px;color:var(--muted)}
+input[type=range]{width:100%}
+.swatches{display:flex;gap:10px}
+.sw{flex:1;font-size:12px;color:var(--muted)}
+.sw i{display:block;height:34px;border-radius:8px;border:1px solid var(--line);margin-bottom:4px}
+#src{width:100%;display:block;border-radius:8px;border:1px solid var(--line);cursor:crosshair;touch-action:none;background:#ddd}
+.drop{border:1.5px dashed #bdb8ad;border-radius:10px;padding:12px;text-align:center;font-size:13px;color:var(--muted);margin-bottom:10px;background:#fff}
+.drop.over{border-color:var(--ink);background:#f4f4ef}
+.hint{font-size:12px;color:var(--muted);line-height:1.5;margin:6px 0 0}
+#status{color:#9a4b2f;min-height:16px}
+main{display:flex;flex-direction:column;align-items:center;padding:28px 16px 12px;min-width:0;width:100%}
+#stage{width:min(100%,calc(88vh*0.75));aspect-ratio:3/4}
+#card{width:100%;height:100%;display:block;border-radius:6px;box-shadow:0 20px 50px rgba(0,0,0,.15);touch-action:none}
+.pb{position:fixed;right:18px;bottom:12px;font-size:12px;color:var(--muted);letter-spacing:.02em}
+.pb span{color:#2ee04a;font-weight:700}
+
+</style>
+</head>
+<body>
+<div class="app">
+<main><div id="stage"><canvas id="card" width="1200" height="1600"></canvas></div><button id="toggle">Make my own christmas card</button></main>
+<aside>
+  <h1>Bauble card builder</h1>
+  <p class="sub">Snip a photo into ornaments and hang them on the tree. The background adapts to the photo's colours.</p>
+
+  <div class="drop" id="drop">Drop a photo here, or <button id="pick" class="primary">Upload your Christmas day</button>
+    <input type="file" id="file" accept="image/*" hidden></div>
+  <div class="row"><button id="demo">Use demo landscape</button></div>
+
+
+  <h2>2 · Fill the tree</h2>
+  <canvas id="src" width="10" height="10"></canvas>
+  <p class="hint">Drag on the photo to cut a bauble. Release and it hangs on the tree.</p>
+  <div hidden>
+  <label class="lbl"><span>Bauble size</span><span id="sizeVal"></span></label>
+  <input type="range" id="size" min="40" max="120" value="72">
+  <label class="lbl"><span>Number of baubles</span><span id="countVal"></span></label>
+  <input type="range" id="count" min="10" max="120" value="70">
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button class="primary" id="auto">Generate</button>
+    <button id="del" disabled>Delete selected</button>
+    <button id="clear">Clear</button>
+  </div>
+
+  <h2>Background colour</h2>
+  <div hidden><i id="avgSw"></i></div>
+  <input type="color" id="bgSw" value="#ece9e3" style="width:100%;height:44px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:2px;cursor:pointer">
+  <p class="hint">The default background colour is from the uploaded image.</p>
+
+  <h2>4 · Text</h2>
+  <input type="text" id="msg" value="Merry Christmas &amp; Happy New Year">
+  <label class="lbl"><span>Sign-off</span></label>
+  <input type="text" id="brand" value="enzyme">
+
+  <h2>5 · Export</h2>
+  <div class="row"><button class="primary" id="png">Download PNG</button></div>
+
+</aside>
+
+</div>
+
+<script>
+const W = 1200, H = 1600;
+const card = document.getElementById('card'), ctx = card.getContext('2d');
+const src = document.getElementById('src'), sctx = src.getContext('2d');
+const sizeEl = document.getElementById('size'), countEl = document.getElementById('count');
+const msgEl = document.getElementById('msg'), brandEl = document.getElementById('brand');
+const statusEl = document.getElementById('status'), delBtn = document.getElementById('del');
+// Triangle of the wooden frame (card coordinates)
+const TRI = [{x:600,y:262},{x:240,y:1226},{x:958,y:1226}];
+const MARGIN = 36;
+
+let srcEl = null, srcW = 0, srcH = 0, dispK = 1;
+let baubles = [], selected = -1, avgAll = [200,200,200];
+let drag = null, snip = null;
+
+/* ---------- source image ---------- */
+function setSource(el){
+  srcEl = el;
+  srcW = el.naturalWidth || el.width;
+  srcH = el.naturalHeight || el.height;
+  dispK = Math.min(1, 1000 / srcW);
+  src.width = Math.round(srcW * dispK);
+  src.height = Math.round(srcH * dispK);
+  baubles = []; selected = -1;
+  setBackgroundFromImage();
+  autoFill();
+}
+function drawSource(extra){
+  sctx.clearRect(0,0,src.width,src.height);
+  sctx.drawImage(srcEl,0,0,src.width,src.height);
+  sctx.setLineDash([6,5]); sctx.strokeStyle='rgba(255,255,255,.95)'; sctx.lineWidth=2;
+  for(const b of baubles){
+    sctx.beginPath(); sctx.arc(b.sx*dispK,b.sy*dispK,b.sr*dispK,0,Math.PI*2); sctx.stroke();
+  }
+  if(extra){
+    sctx.setLineDash([]); sctx.strokeStyle='#fff'; sctx.lineWidth=3;
+    sctx.beginPath(); sctx.arc(extra.sx*dispK,extra.sy*dispK,extra.sr*dispK,0,Math.PI*2); sctx.stroke();
+  }
+  sctx.setLineDash([]);
+}
+function makeDemo(){
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 900;
+  const g = c.getContext('2d');
+  const sky = g.createLinearGradient(0,0,0,600);
+  sky.addColorStop(0,'#f2b38f'); sky.addColorStop(.55,'#f8dfc0'); sky.addColorStop(1,'#cfe3e6');
+  g.fillStyle = sky; g.fillRect(0,0,1200,900);
+  const glow = g.createRadialGradient(820,430,10,820,430,300);
+  glow.addColorStop(0,'rgba(255,246,220,1)'); glow.addColorStop(1,'rgba(255,246,220,0)');
+  g.fillStyle = glow; g.fillRect(0,0,1200,900);
+  g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(820,430,70,0,Math.PI*2); g.fill();
+  const layers = [
+    {y:520,amp:60,f:.006,col:'#9bb7b4'},
+    {y:600,amp:45,f:.009,col:'#6f9a8c'},
+    {y:690,amp:35,f:.012,col:'#41715f'},
+    {y:790,amp:22,f:.02,col:'#2c5443'}
+  ];
+  for(const L of layers){
+    g.fillStyle = L.col; g.beginPath(); g.moveTo(0,900);
+    for(let x=0;x<=1200;x+=10){ g.lineTo(x, L.y + Math.sin(x*L.f+L.y)*L.amp + Math.sin(x*L.f*2.7)*L.amp*.4); }
+    g.lineTo(1200,900); g.closePath(); g.fill();
+  }
+  // a few houses and conifers
+  for(let i=0;i<60;i++){
+    const x = Math.random()*1200, base = 800 + Math.random()*80, h = 50 + Math.random()*70;
+    g.fillStyle = `rgba(20,45,35,${.5+Math.random()*.4})`;
+    g.beginPath(); g.moveTo(x,base-h); g.lineTo(x-h*.3,base); g.lineTo(x+h*.3,base); g.closePath(); g.fill();
+  }
+  for(let i=0;i<4;i++){
+    const x = 180 + i*260 + Math.random()*60, y = 760 + Math.random()*30;
+    g.fillStyle = '#f5ead8'; g.fillRect(x,y,70,50);
+    g.fillStyle = '#9c5a3c'; g.beginPath(); g.moveTo(x-10,y); g.lineTo(x+35,y-40); g.lineTo(x+80,y); g.closePath(); g.fill();
+  }
+  return c;
+}
+
+/* ---------- geometry ---------- */
+function insideDist(p){
+  const G = {x:(TRI[0].x+TRI[1].x+TRI[2].x)/3, y:(TRI[0].y+TRI[1].y+TRI[2].y)/3};
+  let m = Infinity;
+  for(let i=0;i<3;i++){
+    const a = TRI[i], b = TRI[(i+1)%3];
+    const dx = b.x-a.x, dy = b.y-a.y, L = Math.hypot(dx,dy);
+    let nx = -dy/L, ny = dx/L;
+    if((G.x-a.x)*nx + (G.y-a.y)*ny < 0){ nx = -nx; ny = -ny; }
+    m = Math.min(m, (p.x-a.x)*nx + (p.y-a.y)*ny);
+  }
+  return m;
+}
+let rnd = Math.random;
+function seeded(seed){
+  let a = seed >>> 0;
+  return ()=>{
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function findSpot(r, ignore){
+  const xs = TRI.map(p=>p.x), ys = TRI.map(p=>p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  for(let t=0;t<400;t++){
+    const p = {x: minX + rnd()*(maxX-minX), y: minY + rnd()*(maxY-minY)};
+    if(insideDist(p) < r*0.9 + MARGIN) continue;
+    if(baubles.some((b,i)=> i!==ignore && Math.hypot(b.x-p.x,b.y-p.y) < b.r + r + 10)) continue;
+    return p;
+  }
+  return null;
+}
+
+/* ---------- colour ---------- */
+const avgCanvas = document.createElement('canvas'); avgCanvas.width = avgCanvas.height = 12;
+const avgCtx = avgCanvas.getContext('2d', {willReadFrequently:true});
+function sampleAvg(sx,sy,sr){
+  avgCtx.clearRect(0,0,12,12);
+  avgCtx.drawImage(srcEl, sx-sr, sy-sr, 2*sr, 2*sr, 0, 0, 12, 12);
+  const d = avgCtx.getImageData(0,0,12,12).data;
+  let r=0,g=0,b=0,n=0;
+  for(let i=0;i<d.length;i+=4){
+    const px = (i/4)%12, py = Math.floor(i/4/12);
+    if((px-5.5)**2 + (py-5.5)**2 > 36) continue; // only inside the circle
+    r+=d[i]; g+=d[i+1]; b+=d[i+2]; n++;
+  }
+  return n ? [r/n,g/n,b/n] : [200,200,200];
+}
+function rgbToHsl(r,g,b){
+  r/=255; g/=255; b/=255;
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b); let h=0,s=0; const l=(mx+mn)/2;
+  if(mx!==mn){
+    const d=mx-mn; s = l>.5 ? d/(2-mx-mn) : d/(mx+mn);
+    if(mx===r) h=(g-b)/d+(g<b?6:0); else if(mx===g) h=(b-r)/d+2; else h=(r-g)/d+4;
+    h*=60;
+  }
+  return [h,s,l];
+}
+function palette(avg){
+  const [h,s] = rgbToHsl(avg[0],avg[1],avg[2]);
+  const ch = (h+180)%360;                       // complementary hue
+  const sat = Math.min(48, Math.max(16, s*70));
+  return {
+    top:`hsl(${ch} ${sat}% 91%)`,
+    bottom:`hsl(${ch} ${sat}% 81%)`,
+    glow:`hsl(${ch} ${sat}% 97%)`,
+    swatch:`hsl(${ch} ${sat}% 88%)`
+  };
+}
+
+/* ---------- baubles ---------- */
+function makeBauble(x,y,r,sx,sy,sr){
+  return {x,y,r,sx,sy,sr,avg:sampleAvg(sx,sy,sr)};
+}
+function addFromSnip(s){
+  const sr = Math.min(s.sr, s.sx, s.sy, srcW-s.sx, srcH-s.sy);
+  if(sr < 4){ return; }
+  const r = +sizeEl.value;
+  const p = findSpot(r);
+  if(!p){ flash('No room left. Lower the bauble size or clear the tree.'); return; }
+  baubles.push(makeBauble(p.x,p.y,r,s.sx,s.sy,sr));
+  selected = baubles.length-1;
+  flash('');
+  finish();
+}
+function autoFill(){
+  baubles = []; selected = -1;
+  // a fresh random seed on every press of Generate
+  rnd = seeded(crypto.getRandomValues(new Uint32Array(1))[0]);
+  // size and count are randomised on every Generate, not set by the user
+  sizeEl.value = Math.round(80 + rnd()*30);   // largest bauble this time
+  countEl.value = Math.round(30 + rnd()*15);  // about half as many as before
+  labels();
+  const n = +countEl.value, base = +sizeEl.value;
+  const minDim = Math.min(srcW,srcH);
+  let placed = 0;
+  for(let tries=0; placed<n && tries<n*60; tries++){
+    const r = 16 + (base-16)*Math.pow(rnd(), 1.8);  // many small, fewer large, so sizes vary
+    const p = findSpot(r);
+    if(!p) continue;
+    const sr = minDim*(0.05 + rnd()*0.08);
+    const sx = sr + rnd()*(srcW-2*sr), sy = sr + rnd()*(srcH-2*sr);
+    baubles.push(makeBauble(p.x,p.y,r,sx,sy,sr));
+    placed++;
+  }
+  flash(placed < n ? `Only ${placed} fitted. Lower the size to fit more.` : '');
+  finish();
+}
+function finish(){
+  if(baubles.length){
+    const sum = [0,0,0];
+    for(const b of baubles){ sum[0]+=b.avg[0]; sum[1]+=b.avg[1]; sum[2]+=b.avg[2]; }
+    avgAll = sum.map(v=>v/baubles.length);
+  } else avgAll = [236,234,229];
+  const P = palette(avgAll);
+  document.getElementById('avgSw').style.background = `rgb(${avgAll.map(Math.round).join(',')})`;
+
+  delBtn.disabled = selected < 0;
+  drawSource();
+  render();
+}
+function flash(t){ /* notices are not shown */ }
+// background is taken from the whole uploaded image, not the baubles
+function setBackgroundFromImage(){
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const x = c.getContext('2d', {willReadFrequently:true});
+  x.drawImage(srcEl, 0, 0, 16, 16);
+  const d = x.getImageData(0,0,16,16).data;
+  let r=0,g=0,b=0,n=0;
+  for(let i=0;i<d.length;i+=4){ r+=d[i]; g+=d[i+1]; b+=d[i+2]; n++; }
+  document.getElementById('bgSw').value = bgFromImage([r/n, g/n, b/n]);
+}
+function bgFromImage(avg){
+  const [h,s] = rgbToHsl(avg[0],avg[1],avg[2]);
+  const sat = Math.min(.45, Math.max(.15, s*.7));
+  return hslToHex((h+180)%360, sat, .9);   // complementary hue, pale
+}
+function hexToHsl(hex){
+  const n = parseInt(hex.slice(1),16);
+  return rgbToHsl((n>>16)&255, (n>>8)&255, n&255);
+}
+function hslToHex(h,s,l){
+  const a = s*Math.min(l,1-l);
+  const f = k => { const q = (k + h/30) % 12; return l - a*Math.max(-1, Math.min(q-3, 9-q, 1)); };
+  return '#' + [f(0),f(8),f(4)].map(v => Math.round(v*255).toString(16).padStart(2,'0')).join('');
+}
+// luminosity shift only: same hue and saturation, lightness moved by dl
+function lum(hex, dl){
+  const [h,s,l] = hexToHsl(hex);
+  return hslToHex(h, s, Math.max(0, Math.min(1, l + dl)));
+}
+// paper texture: soft watercolour washes and fine grain, cached per background colour
+let paperKey = '', paperCv = null;
+function drawPaper(base){
+  if(paperKey !== base || !paperCv){
+    paperCv = document.createElement('canvas'); paperCv.width = W; paperCv.height = H;
+    const p = paperCv.getContext('2d');
+    const R = seeded(42);
+    const dark = lum(base,-.15), light = lum(base,-.0375);
+    for(let i=0;i<26;i++){
+      const x = R()*W, y = R()*H, rad = 140 + R()*420;
+      const g = p.createRadialGradient(x,y,0,x,y,rad);
+      const col = i%2 ? dark : light;
+      g.addColorStop(0, col+'8c'); g.addColorStop(.6, col+'40'); g.addColorStop(1, col+'00');
+      p.fillStyle = g; p.fillRect(0,0,W,H);
+    }
+    for(let i=0;i<2500;i++){
+      p.fillStyle = R()<.5 ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.07)';
+      p.fillRect(R()*W, R()*H, 1.6, 1.6);
+    }
+    paperKey = base;
+  }
+  ctx.drawImage(paperCv, 0, 0);
+}
+function mix(hex, target, t){
+  const n = parseInt(hex.slice(1),16), m = parseInt(target.slice(1),16);
+  const ch = s => (n>>s)&255, tg = s => (m>>s)&255;
+  const out = [16,8,0].map(s => Math.round(ch(s) + (tg(s)-ch(s))*t));
+  return '#' + out.map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+function hexOf(css){
+  const c = document.createElement('canvas').getContext('2d');
+  c.fillStyle = css;
+  return c.fillStyle;
+}
+
+/* ---------- drawing ---------- */
+function rr(x,y,w,h,r){
+  ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function drawFrame(){
+  const path = ()=>{ ctx.beginPath(); ctx.moveTo(TRI[0].x,TRI[0].y); ctx.lineTo(TRI[1].x,TRI[1].y); ctx.lineTo(TRI[2].x,TRI[2].y); ctx.closePath(); };
+  ctx.save();
+  ctx.shadowColor='rgba(30,25,18,.6)'; ctx.shadowBlur=30; ctx.shadowOffsetX=14; ctx.shadowOffsetY=18;
+  const g = ctx.createLinearGradient(240,0,960,0);
+  g.addColorStop(0,'#c39663'); g.addColorStop(.5,'#e8cfa6'); g.addColorStop(1,'#b48656');
+  ctx.strokeStyle = g; ctx.lineWidth = 22; ctx.lineJoin = 'miter';
+  path(); ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle='rgba(255,250,240,.45)'; ctx.lineWidth=3; path(); ctx.stroke();
+  ctx.restore();
+}
+function drawBauble(b, sel){
+  const {x,y,r} = b;
+  // hanger cap and loop
+  ctx.save();
+  ctx.strokeStyle='#b8925a'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(x,y-r-20,7,0,Math.PI*2); ctx.stroke();
+  const cg = ctx.createLinearGradient(x-12,0,x+12,0);
+  cg.addColorStop(0,'#ead29c'); cg.addColorStop(.5,'#b58a46'); cg.addColorStop(1,'#ead29c');
+  ctx.fillStyle = cg; rr(x-11,y-r-12,22,16,4); ctx.fill();
+  ctx.restore();
+  // body shadow
+  ctx.save();
+  ctx.shadowColor='rgba(50,35,20,.3)'; ctx.shadowBlur=22; ctx.shadowOffsetY=10;
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  // the photo snip
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.clip();
+  ctx.drawImage(srcEl, b.sx-b.sr, b.sy-b.sr, 2*b.sr, 2*b.sr, x-r, y-r, 2*r, 2*r);
+  const rim = ctx.createRadialGradient(x,y,r*.55,x,y,r);
+  rim.addColorStop(0,'rgba(0,0,0,0)'); rim.addColorStop(1,'rgba(25,20,40,.38)');
+  ctx.fillStyle = rim; ctx.fillRect(x-r,y-r,2*r,2*r);
+  const hi = ctx.createRadialGradient(x-r*.4,y-r*.45,0,x-r*.4,y-r*.45,r*.85);
+  hi.addColorStop(0,'rgba(255,255,255,.6)'); hi.addColorStop(.5,'rgba(255,255,255,.12)'); hi.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle = hi; ctx.fillRect(x-r,y-r,2*r,2*r);
+  ctx.fillStyle='rgba(255,255,255,.9)';
+  ctx.beginPath(); ctx.ellipse(x-r*.42,y-r*.5,r*.13,r*.07,-.6,0,Math.PI*2); ctx.fill();
+  // soft blurred sheen for the shiny, glassy look
+  if('filter' in ctx){ ctx.filter = `blur(${Math.max(2, r*.07).toFixed(1)}px)`; }
+  ctx.fillStyle='rgba(255,255,255,.5)';
+  ctx.beginPath(); ctx.ellipse(x-r*.36,y-r*.44,r*.3,r*.16,-.7,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.22)';
+  ctx.beginPath(); ctx.ellipse(x+r*.42,y+r*.5,r*.22,r*.12,-.7,0,Math.PI*2); ctx.fill();
+  if('filter' in ctx){ ctx.filter = 'none'; }
+  ctx.restore();
+  // glass rim
+  ctx.save();
+  const lw = Math.max(2, r*.035);
+  ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=lw;
+  ctx.beginPath(); ctx.arc(x,y,r-lw/2,0,Math.PI*2); ctx.stroke();
+  if(sel){
+    ctx.setLineDash([10,8]); ctx.strokeStyle='#1d1d1b'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(x,y,r+12,0,Math.PI*2); ctx.stroke();
+  }
+  ctx.restore();
+}
+function render(opts={}){
+  const P = palette(avgAll);
+  ctx.clearRect(0,0,W,H);
+  const g = ctx.createLinearGradient(0,0,0,H);
+  const bgBase = document.getElementById('bgSw').value;
+  g.addColorStop(0,lum(bgBase,-.0875)); g.addColorStop(1,lum(bgBase,-.20));
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  drawPaper(bgBase);
+  const rg = ctx.createRadialGradient(600,700,60,600,700,900);
+  rg.addColorStop(0,lum(bgBase,+.02)); rg.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle = rg; ctx.fillRect(0,0,W,H);
+  // star / moon above the tree
+  const sg = ctx.createRadialGradient(600,190,0,600,190,260);
+  sg.addColorStop(0,'rgba(255,253,240,1)'); sg.addColorStop(.08,'rgba(255,250,230,.85)'); sg.addColorStop(.3,'rgba(255,248,225,.35)'); sg.addColorStop(1,'rgba(255,248,225,0)');
+  ctx.fillStyle = sg; ctx.fillRect(300,0,600,520);
+  ctx.fillStyle = '#fffdf5'; ctx.beginPath(); ctx.arc(600,190,9,0,Math.PI*2); ctx.fill();
+
+  drawFrame();
+
+  const order = baubles.map((_,i)=>i).sort((a,b)=>baubles[a].y-baubles[b].y);
+  for(const i of order) drawBauble(baubles[i], i===selected && !opts.clean);
+
+  // text
+  const ink = '#1d1d1b';
+  ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.font = '300 46px Inter, "Helvetica Neue", Helvetica, Arial, sans-serif';
+  if('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+  ctx.fillText(msgEl.value, 600, 1372);
+  if('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+
+  const brand = (brandEl.value || '').replace(/\.+$/,'') + '.'; // the green dot always ends the sign-off
+  const dot = brand.endsWith('.');
+  const base = dot ? brand.slice(0,-1) : brand;
+  // sign-off: typed text in the enzyme wordmark face, always ending in the green dot
+  ctx.font = '700 104px Fraunces, Georgia, serif';
+  const wBase = ctx.measureText(base).width, wDot = ctx.measureText('.').width;
+  const x0 = 600 - (wBase + wDot)/2;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = ink; ctx.fillText(base, x0, 1482);
+  ctx.fillStyle = '#2ee04a'; ctx.fillText('.', x0 + wBase, 1482);
+
+  // 'powered by' followed by the enzyme logo, bottom right of the card
+  const LW = 130, LH = LW*201/1022;
+  const lx = 1150 - LW, ly = 1560 - LH + 8;
+  if(logoImg.complete && logoImg.naturalWidth){ ctx.drawImage(logoImg, lx, ly, LW, LH); }
+  ctx.textAlign = 'right';
+  ctx.fillStyle = ink;
+  ctx.font = '400 26px Inter, "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText('powered by', lx - 12, 1560);
+}
+
+/* ---------- pointer: tree ---------- */
+function toCard(e){
+  const r = card.getBoundingClientRect();
+  return {x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height};
+}
+card.addEventListener('pointerdown', e=>{
+  const p = toCard(e);
+  let hit = -1;
+  baubles.forEach((b,i)=>{
+    if(Math.hypot(b.x-p.x,b.y-p.y) <= b.r && (hit<0 || b.y > baubles[hit].y)) hit = i;
+  });
+  selected = hit;
+  if(hit >= 0){
+    drag = {i:hit, dx:p.x-baubles[hit].x, dy:p.y-baubles[hit].y};
+    card.setPointerCapture(e.pointerId);
+  }
+  delBtn.disabled = selected < 0;
+  drawSource(); render();
+});
+card.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  const p = toCard(e), b = baubles[drag.i];
+  const nx = p.x-drag.dx, ny = p.y-drag.dy;
+  if(insideDist({x:nx,y:ny}) >= b.r*0.9 + MARGIN*0.6){ b.x = nx; b.y = ny; }
+  render();
+});
+const endDrag = ()=>{ drag = null; };
+card.addEventListener('pointerup', endDrag);
+card.addEventListener('pointercancel', endDrag);
+
+/* ---------- pointer: source photo ---------- */
+function srcToPt(e){
+  const r = src.getBoundingClientRect();
+  return {x:(e.clientX-r.left)*src.width/r.width/dispK, y:(e.clientY-r.top)*src.height/r.height/dispK};
+}
+src.addEventListener('pointerdown', e=>{
+  if(!srcEl) return;
+  const p = srcToPt(e);
+  snip = {sx:p.x, sy:p.y, sr:0};
+  src.setPointerCapture(e.pointerId);
+});
+src.addEventListener('pointermove', e=>{
+  if(!snip) return;
+  const p = srcToPt(e);
+  snip.sr = Math.hypot(p.x-snip.sx, p.y-snip.sy);
+  drawSource(snip);
+});
+const endSnip = e=>{
+  if(!snip) return;
+  const s = snip; snip = null;
+  drawSource();
+  if(s.sr*dispK >= 6 && e.type === 'pointerup') addFromSnip(s);
+};
+src.addEventListener('pointerup', endSnip);
+src.addEventListener('pointercancel', endSnip);
+
+/* ---------- controls ---------- */
+function labels(){
+  document.getElementById('sizeVal').textContent = sizeEl.value + ' px';
+  document.getElementById('countVal').textContent = countEl.value;
+}
+sizeEl.addEventListener('input', labels);
+countEl.addEventListener('input', labels);
+document.getElementById('auto').addEventListener('click', ()=>{ if(srcEl) autoFill(); });
+document.getElementById('clear').addEventListener('click', ()=>{ baubles=[]; selected=-1; flash(''); finish(); });
+delBtn.addEventListener('click', ()=>{ if(selected>=0){ baubles.splice(selected,1); selected=-1; finish(); } });
+document.getElementById('demo').addEventListener('click', ()=> setSource(makeDemo()));
+document.getElementById('pick').addEventListener('click', ()=> document.getElementById('file').click());
+document.getElementById('file').addEventListener('change', e=> loadFile(e.target.files[0]));
+msgEl.addEventListener('input', render);
+brandEl.addEventListener('input', render);
+document.addEventListener('keydown', e=>{
+  if((e.key==='Delete' || e.key==='Backspace') && selected>=0 && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)){
+    baubles.splice(selected,1); selected=-1; finish();
+  }
+});
+function loadFile(f){
+  if(!f || !f.type.startsWith('image/')) { flash('That file is not an image.'); return; }
+  const img = new Image();
+  img.onload = ()=> setSource(img);
+  img.src = URL.createObjectURL(f);
+}
+const drop = document.getElementById('drop');
+['dragenter','dragover'].forEach(t=>window.addEventListener(t, e=>{ e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(t=>window.addEventListener(t, e=>{ e.preventDefault(); drop.classList.remove('over'); }));
+window.addEventListener('drop', e=>{ const f = e.dataTransfer.files[0]; if(f) loadFile(f); });
+
+document.getElementById('png').addEventListener('click', ()=>{
+  render({clean:true});
+  const url = card.toDataURL('image/png');
+  render();
+  const a = document.createElement('a');
+  a.href = url; a.download = 'christmas-card.png';
+  document.body.appendChild(a); a.click(); a.remove();
+});
+
+document.getElementById('bgSw').addEventListener('input', render);
+document.getElementById('bgSw').addEventListener('change', render);
+document.getElementById('toggle').addEventListener('click', ()=>{
+  document.querySelector('aside').classList.toggle('open');
+});
+// the enzyme logo, uploaded as an asset
+const logoImg = new Image();
+logoImg.onload = ()=>render();
+logoImg.src = 'assets/enzyme-logo-transparent.png';
+// redraw once the logo typeface has loaded
+if(document.fonts){ Promise.all([document.fonts.load('700 40px Fraunces'), document.fonts.load('300 46px Inter')]).then(()=>render()).catch(()=>{}); }
+// the default image is the aerial campus photo; the generated landscape is the fallback
+const defaultImg = new Image();
+defaultImg.onload = ()=> setSource(defaultImg);
+defaultImg.onerror = ()=> setSource(makeDemo());
+defaultImg.src = 'assets/default-landscape.jpg';
+labels();
+</script>
+</body>
+</html>
