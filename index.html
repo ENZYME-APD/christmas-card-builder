@@ -13,9 +13,7 @@ html,body{background:#f1efea;color:#1d1d1b}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Helvetica Neue",Arial,system-ui,sans-serif;color:var(--ink);background:#f1efea}
 .app{display:flex;flex-direction:column;align-items:center;min-height:100vh}
-aside{display:none;width:min(640px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;margin:0 0 40px}
-aside.open{display:block}
-#toggle{margin-top:18px;padding:11px 18px;font-size:14px}
+aside{display:block;width:min(640px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;margin:0 0 40px}
 h1{font-size:18px;margin:0 0 4px}
 .sub{color:var(--muted);font-size:13px;margin:0 0 16px;line-height:1.45}
 h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:20px 0 8px}
@@ -52,7 +50,7 @@ main{display:flex;flex-direction:column;align-items:center;padding:28px 16px 12p
 </head>
 <body>
 <div class="app">
-<main><div id="stage"><canvas id="card" width="1200" height="1600"></canvas></div><button id="toggle">Make my own christmas card</button></main>
+<main><div id="stage"><canvas id="card" width="1200" height="1600"></canvas></div></main>
 <aside>
   <h1>Bauble card builder</h1>
   <p class="sub">Snip a photo into ornaments and hang them on the tree. The background adapts to the photo's colours.</p>
@@ -570,9 +568,6 @@ document.getElementById('png').addEventListener('click', ()=>{
 
 document.getElementById('bgSw').addEventListener('input', render);
 document.getElementById('bgSw').addEventListener('change', render);
-document.getElementById('toggle').addEventListener('click', ()=>{
-  document.querySelector('aside').classList.toggle('open');
-});
 // the enzyme logo, uploaded as an asset
 const logoImg = new Image();
 logoImg.onload = ()=>render();
