@@ -1,16 +1,61 @@
 # Bauble Christmas card builder
 
-A single-page tool: upload a photo, it is cut into glass baubles that hang on a wooden tree outline, on a background taken from the photo's colours. Download the card as a PNG.
+Turn a photo into glass baubles hanging on a wooden tree outline, on a background taken from the photo's colours, then download the card as a PNG for email.
 
-No build step. Open `index.html`, or host on GitHub Pages.
+**Live:** https://hendrikodito.github.io/christmas-card-builder/
+
+No build step, no dependencies: it is one `index.html` plus two images in `assets/`.
+
+## How to make a card
+
+### 1. Open the page
+The editor is on the right, the card preview on the left. The card starts with the default campus photo already cut into baubles.
+
+![Overview](docs/01-overview.jpg)
+
+### 2. Choose your photo (optional)
+- Click **Upload your Christmas day**, or drag a photo anywhere onto the page.
+- No photo handy? **Use demo landscape** loads a generated scene.
+
+The photo appears under **2 · Fill the tree**. The card background colour is picked from it automatically.
+
+### 3. Snip your own baubles (optional)
+Click and drag on the photo to draw a circle; release and that circle hangs on the tree as a bauble. Drag baubles on the card to move them; click one and press **Delete selected** to remove it.
+
+If nothing appears, the tree is full: press **Clear** (or delete a few baubles) first.
+
+![Snipping baubles](docs/02-snip.jpg)
+
+### 4. Generate
+**Generate** fills the tree with random snips from your photo, with random sizes and positions. Press it again for a different tree.
+
+![Generated tree](docs/03-generate.jpg)
+
+### 5. Colour and text
+- **Background colour**: click the colour bar to override the automatic colour.
+- **Text**: the greeting line and the sign-off (the green dot is always added).
+
+### 6. Download
+Click **Download PNG** at the bottom of the editor. The file is saved as `christmas-card.png` (1200 × 1600 px).
+
+![Colour, text and export](docs/04-colour-text-export.jpg)
+
+## Using the card in an email
+Email clients need images at a public `https://` address (or attached inline). A ready-made template is in [`email/christmas-email.html`](email/christmas-email.html): put your PNG at `email/christmas-card.png`, then point the `<img src>` at where it is hosted.
 
 ## Assets
 
-Put these two files in `assets/`:
+| File | Used for |
+| --- | --- |
+| `assets/default-landscape.jpg` | Default photo (falls back to a generated landscape if missing) |
+| `assets/enzyme-logo-transparent.png` | "powered by" logo, bottom right of the card |
 
-- `default-landscape.jpg` – default photo (falls back to a generated landscape if missing)
-- `enzyme-logo-transparent.png` – logo drawn bottom right (skipped if missing)
+## Run locally
 
-## Deploy
+```bash
+python3 -m http.server 8000
+```
+Then open http://localhost:8000. (Opening `index.html` directly also works, but some browsers block the default photo from `file://`.)
 
-Repo Settings → Pages → Deploy from branch → `main` / root.
+## Deploy to GitHub Pages
+Settings → Pages → **Deploy from a branch** → `main` / `/ (root)`. Needs admin rights on the repo.
