@@ -38,6 +38,7 @@ If nothing appears, the tree is full: press **Clear** (or delete a few baubles) 
 ### 6. Download
 At the bottom of the editor:
 - **Download PNG** saves `christmas-card.png` (1200 × 1600 px).
+- **Preview GIF** builds the animation and plays it in a pop-up (with its file size) so you can check it before saving. Close with the button, Esc, or by clicking outside.
 - **Download animated GIF** saves `christmas-card.gif` (480 × 640 px, 2.4 s loop, about 1.3 MB): the baubles sway like pendulums and the star twinkles. The first frame is the finished static card, so email clients that show only the first frame (e.g. Outlook desktop) still look right.
 
 ![Colour, text and export](docs/04-colour-text-export.jpg)

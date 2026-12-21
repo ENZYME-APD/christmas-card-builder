@@ -46,6 +46,11 @@ main{display:flex;flex-direction:column;align-items:center;padding:28px 16px 12p
   #stage{width:min(calc(100vw - 740px),calc(88vh*0.75))}
   aside{width:460px;flex:0 0 460px;margin:28px 0 40px;position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto}
 }
+#gifModal{position:fixed;inset:0;background:rgba(20,18,14,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+#gifModal.open{display:flex}
+#gifModal .box{background:#fff;border-radius:12px;padding:16px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);display:flex;flex-direction:column;align-items:center;gap:12px;overflow:auto}
+#gifModal img{display:block;max-width:100%;max-height:calc(100vh - 140px);width:auto;height:auto;border-radius:6px}
+#gifModal .size{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -87,10 +92,15 @@ main{display:flex;flex-direction:column;align-items:center;padding:28px 16px 12p
   <input type="text" id="brand" value="enzyme">
 
   <h2>5 · Export</h2>
-  <div class="row"><button class="primary" id="png">Download PNG</button><button class="primary" id="gif">Download animated GIF</button></div>
+  <div class="row"><button class="primary" id="png">Download PNG</button><button id="gifPreview">Preview GIF</button><button class="primary" id="gif">Download animated GIF</button></div>
   <p class="hint">The GIF is a 2.5 s loop (480 × 640): baubles sway and the star twinkles. The first frame is the finished static card.</p>
 
 </aside>
+<div id="gifModal" role="dialog" aria-label="GIF preview"><div class="box">
+  <img id="gifImg" alt="Animated card preview">
+  <div class="size" id="gifSize"></div>
+  <div class="row"><button class="primary" id="gifSave">Download GIF</button><button id="gifClose">Close</button></div>
+</div></div>
 
 </div>
 
@@ -579,10 +589,11 @@ document.getElementById('png').addEventListener('click', ()=>{
   document.body.appendChild(a); a.click(); a.remove();
 });
 
-document.getElementById('gif').addEventListener('click', async ()=>{
-  const btn = document.getElementById('gif'), label = btn.textContent;
+let gifBlob = null, gifUrl = null;
+async function buildGif(btn){
+  const label = btn.textContent;
   const N = 40, GW = 480, GH = 640, DELAY = 6;     // 40 frames x 60 ms = 2.4 s loop
-  btn.disabled = true;
+  document.querySelectorAll('#gif,#gifPreview').forEach(b=>b.disabled = true);
   try {
     const small = document.createElement('canvas'); small.width = GW; small.height = GH;
     const sc = small.getContext('2d', {willReadFrequently:true});
@@ -598,16 +609,38 @@ document.getElementById('gif').addEventListener('click', async ()=>{
     render();
     btn.textContent = 'Encoding…';
     await new Promise(r => setTimeout(r, 30));
-    const blob = GifEncoder.encode(frames, GW, GH, DELAY);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'christmas-card.gif';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url), 10000);
+    return GifEncoder.encode(frames, GW, GH, DELAY);
   } finally {
-    render(); btn.disabled = false; btn.textContent = label;
+    render();
+    document.querySelectorAll('#gif,#gifPreview').forEach(b=>b.disabled = false);
+    btn.textContent = label;
   }
+}
+function saveGif(blob){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'christmas-card.gif';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 10000);
+}
+document.getElementById('gif').addEventListener('click', async e=>{ saveGif(await buildGif(e.currentTarget)); });
+const gifModal = document.getElementById('gifModal');
+function closeGif(){
+  gifModal.classList.remove('open');
+  if(gifUrl){ URL.revokeObjectURL(gifUrl); gifUrl = null; }
+  document.getElementById('gifImg').removeAttribute('src');
+}
+document.getElementById('gifPreview').addEventListener('click', async e=>{
+  gifBlob = await buildGif(e.currentTarget);
+  gifUrl = URL.createObjectURL(gifBlob);
+  document.getElementById('gifImg').src = gifUrl;      // a fresh src restarts the loop
+  document.getElementById('gifSize').textContent = `${(gifBlob.size/1048576).toFixed(2)} MB · 480 × 640 · 2.4 s loop`;
+  gifModal.classList.add('open');
 });
+document.getElementById('gifSave').addEventListener('click', ()=>{ if(gifBlob) saveGif(gifBlob); });
+document.getElementById('gifClose').addEventListener('click', closeGif);
+gifModal.addEventListener('click', e=>{ if(e.target === gifModal) closeGif(); });
+document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && gifModal.classList.contains('open')) closeGif(); });
 
 document.getElementById('bgSw').addEventListener('input', render);
 document.getElementById('bgSw').addEventListener('change', render);
