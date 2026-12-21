@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>How it works · Bauble Christmas card builder</title>
+<style>
+:root{--ink:#1d1d1b;--muted:#6b6b66;--line:#e4e2dc}
+*{box-sizing:border-box}
+body{margin:0;background:#f1efea;color:var(--ink);font:16px/1.6 "Helvetica Neue",Arial,system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:32px 20px 64px}
+a{color:var(--ink)}
+.back{display:inline-block;font-size:14px;color:var(--muted);text-decoration:none;margin-bottom:20px}
+.back:hover{color:var(--ink)}
+h1{font-size:32px;line-height:1.2;margin:0 0 8px}
+.lead{color:var(--muted);margin:0 0 32px}
+.step{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px;margin:0 0 20px}
+.step h2{font-size:18px;margin:0 0 8px}
+.step h2 span{display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:50%;background:var(--ink);color:#fff;font-size:14px;margin-right:10px}
+.step p{margin:0 0 12px}
+.step ul{margin:0 0 12px;padding-left:20px}
+.step img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line);margin-top:8px}
+.note{font-size:14px;color:var(--muted)}
+.cta{display:inline-block;margin-top:8px;padding:12px 20px;background:var(--ink);color:#fff;border-radius:8px;text-decoration:none;font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./">&larr; Back to the card builder</a>
+  <h1>How it works</h1>
+  <p class="lead">Turn a photo into glass baubles on a wooden tree, then download the card as a PNG for email.</p>
+
+  <div class="step">
+    <h2><span>1</span>Open the builder</h2>
+    <p>The editor is on the right and the card preview on the left. The card starts with the default campus photo already cut into baubles.</p>
+    <img src="docs/01-overview.jpg" alt="The builder: card preview on the left, editor on the right">
+  </div>
+
+  <div class="step">
+    <h2><span>2</span>Choose your photo <small class="note">(optional)</small></h2>
+    <ul>
+      <li>Click <b>Upload your Christmas day</b>, or drag a photo anywhere onto the page.</li>
+      <li>No photo handy? <b>Use demo landscape</b> loads a generated scene.</li>
+    </ul>
+    <p class="note">The card background colour is picked from your photo automatically.</p>
+  </div>
+
+  <div class="step">
+    <h2><span>3</span>Snip your own baubles <small class="note">(optional)</small></h2>
+    <p>Click and drag on the photo to draw a circle. Release and it hangs on the tree as a bauble. Drag baubles on the card to move them, or select one and press <b>Delete selected</b>.</p>
+    <p class="note">If nothing appears, the tree is full: press <b>Clear</b> or delete a few baubles first.</p>
+    <img src="docs/02-snip.jpg" alt="Three baubles snipped from the photo hanging on the tree">
+  </div>
+
+  <div class="step">
+    <h2><span>4</span>Generate</h2>
+    <p><b>Generate</b> fills the tree with random snips from your photo in random sizes and positions. Press it again for a different tree.</p>
+    <img src="docs/03-generate.jpg" alt="A tree filled with generated baubles">
+  </div>
+
+  <div class="step">
+    <h2><span>5</span>Colour and text</h2>
+    <ul>
+      <li><b>Background colour:</b> click the colour bar to override the automatic colour.</li>
+      <li><b>Text:</b> edit the greeting line and the sign-off. The green dot is always added.</li>
+    </ul>
+  </div>
+
+  <div class="step">
+    <h2><span>6</span>Download</h2>
+    <p>Click <b>Download PNG</b> at the bottom of the editor. The file is saved as <code>christmas-card.png</code> (1200 &times; 1600 px), ready to drop into an email.</p>
+    <img src="docs/04-colour-text-export.jpg" alt="Colour, text and Download PNG controls">
+  </div>
+
+  <a class="cta" href="./">Make your card</a>
+</div>
+</body>
+</html>
