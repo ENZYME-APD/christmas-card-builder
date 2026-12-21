@@ -36,7 +36,9 @@ If nothing appears, the tree is full: press **Clear** (or delete a few baubles) 
 - **Text**: the greeting line and the sign-off (the green dot is always added).
 
 ### 6. Download
-Click **Download PNG** at the bottom of the editor. The file is saved as `christmas-card.png` (1200 × 1600 px).
+At the bottom of the editor:
+- **Download PNG** saves `christmas-card.png` (1200 × 1600 px).
+- **Download animated GIF** saves `christmas-card.gif` (480 × 640 px, 2.4 s loop, about 1.3 MB): the baubles sway like pendulums and the star twinkles. The first frame is the finished static card, so email clients that show only the first frame (e.g. Outlook desktop) still look right.
 
 ![Colour, text and export](docs/04-colour-text-export.jpg)
 
@@ -48,6 +50,7 @@ Email clients need images at a public `https://` address (or attached inline). A
 | File | Used for |
 | --- | --- |
 | `assets/default-landscape.jpg` | Default photo (falls back to a generated landscape if missing) |
+| `gif-encoder.js` | Built-in GIF encoder used by the GIF download (no external libraries) |
 | `assets/enzyme-logo-transparent.png` | "powered by" logo, bottom right of the card |
 
 ## Run locally

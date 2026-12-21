@@ -87,12 +87,14 @@ main{display:flex;flex-direction:column;align-items:center;padding:28px 16px 12p
   <input type="text" id="brand" value="enzyme">
 
   <h2>5 · Export</h2>
-  <div class="row"><button class="primary" id="png">Download PNG</button></div>
+  <div class="row"><button class="primary" id="png">Download PNG</button><button class="primary" id="gif">Download animated GIF</button></div>
+  <p class="hint">The GIF is a 2.5 s loop (480 × 640): baubles sway and the star twinkles. The first frame is the finished static card.</p>
 
 </aside>
 
 </div>
 
+<script src="gif-encoder.js"></script>
 <script>
 const W = 1200, H = 1600;
 const card = document.getElementById('card'), ctx = card.getContext('2d');
@@ -432,15 +434,25 @@ function render(opts={}){
   rg.addColorStop(0,lum(bgBase,+.02)); rg.addColorStop(1,'rgba(255,255,255,0)');
   ctx.fillStyle = rg; ctx.fillRect(0,0,W,H);
   // star / moon above the tree
-  const sg = ctx.createRadialGradient(600,190,0,600,190,260);
+  const T = opts.t, tw = T === undefined ? 1 : 1 + 0.22*Math.sin(4*Math.PI*T);   // star twinkle (2 pulses per loop)
+  const sg = ctx.createRadialGradient(600,190,0,600,190,260*tw);
   sg.addColorStop(0,'rgba(255,253,240,1)'); sg.addColorStop(.08,'rgba(255,250,230,.85)'); sg.addColorStop(.3,'rgba(255,248,225,.35)'); sg.addColorStop(1,'rgba(255,248,225,0)');
   ctx.fillStyle = sg; ctx.fillRect(300,0,600,520);
-  ctx.fillStyle = '#fffdf5'; ctx.beginPath(); ctx.arc(600,190,9,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fffdf5'; ctx.beginPath(); ctx.arc(600,190,9*tw,0,Math.PI*2); ctx.fill();
 
   drawFrame();
 
   const order = baubles.map((_,i)=>i).sort((a,b)=>baubles[a].y-baubles[b].y);
-  for(const i of order) drawBauble(baubles[i], i===selected && !opts.clean);
+  for(const i of order){
+    if(T === undefined){ drawBauble(baubles[i], i===selected && !opts.clean); continue; }
+    // pendulum sway around the hanger loop; at T=0 every bauble is at rest
+    const b = baubles[i], k = 1 + (i % 3), sign = i % 2 ? 1 : -1;
+    const ang = sign * 0.09 * (1 - Math.min(b.r,120)/200) * Math.sin(2*Math.PI*k*T);
+    const px = b.x, py = b.y - b.r - 27;
+    ctx.save(); ctx.translate(px,py); ctx.rotate(ang); ctx.translate(-px,-py);
+    drawBauble(b, false);
+    ctx.restore();
+  }
 
   // text
   const ink = '#1d1d1b';
@@ -565,6 +577,36 @@ document.getElementById('png').addEventListener('click', ()=>{
   const a = document.createElement('a');
   a.href = url; a.download = 'christmas-card.png';
   document.body.appendChild(a); a.click(); a.remove();
+});
+
+document.getElementById('gif').addEventListener('click', async ()=>{
+  const btn = document.getElementById('gif'), label = btn.textContent;
+  const N = 40, GW = 480, GH = 640, DELAY = 6;     // 40 frames x 60 ms = 2.4 s loop
+  btn.disabled = true;
+  try {
+    const small = document.createElement('canvas'); small.width = GW; small.height = GH;
+    const sc = small.getContext('2d', {willReadFrequently:true});
+    sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'high';
+    const frames = [];
+    for(let i = 0; i < N; i++){
+      btn.textContent = `Rendering ${i+1}/${N}…`;
+      render({clean:true, t:i/N});
+      sc.drawImage(card, 0, 0, GW, GH);
+      frames.push(sc.getImageData(0, 0, GW, GH).data);
+      await new Promise(r => setTimeout(r));
+    }
+    render();
+    btn.textContent = 'Encoding…';
+    await new Promise(r => setTimeout(r, 30));
+    const blob = GifEncoder.encode(frames, GW, GH, DELAY);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'christmas-card.gif';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 10000);
+  } finally {
+    render(); btn.disabled = false; btn.textContent = label;
+  }
 });
 
 document.getElementById('bgSw').addEventListener('input', render);
